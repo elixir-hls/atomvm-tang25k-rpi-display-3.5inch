@@ -10,7 +10,12 @@ import lcd_engine as e  # noqa: E402
 
 class Panel:
     """Watches the pins every clock (`step`): an SCLK rise with the LCD's CS low is a bit of a word
-    to the ILI9486, with the touch's CS low a bit to the XPT2046 (and MISO is driven for the next)."""
+    to the ILI9486, with the touch's CS low a bit to the XPT2046 (and MISO is driven for the next).
+
+    The shift registers in front of the ILI9486 give it a word some time after the SCLK fall that ends it: the
+    word counts with the DC of `LATE` clocks after that fall, and only if CS is still low then."""
+    LATE = 15                    # clocks: 300 ns at the simulations' 50 MHz (the engine holds DC and CS for 400 ns)
+
     def __init__(self, touch_values=None):
         self.fb = {}
         self.cmds = []           # (command, [parameters])
@@ -28,6 +33,8 @@ class Panel:
         self._tbits = 0
         self._tn = 0
         self._cs = 3
+        self._whole = None       # a word whose 16 bits are in, its last SCLK fall to come: (word, DC)
+        self._taken = None       # a word on its way to the ILI9486: [clocks left, word, DC at its last bit]
         self.xs = self.xe = self.ys = self.ye = self.x = self.y = 0
         self._ram = False
 
@@ -72,6 +79,19 @@ class Panel:
         if (cs_n & 1) == 0 and (cs_n & 2) == 0:
             self.errors.append("both CS low")
         self._cs = cs_n
+        if self._taken:
+            self._taken[0] -= 1
+            left, w, d = self._taken
+            if cs_n & 1:
+                self.errors.append(f"LCD CS up {self.LATE - left} clocks after the word {w:#x}")
+                self._taken = None
+            elif left == 0:
+                if dc != d:
+                    self.errors.append(f"DC changed within {self.LATE} clocks of the word {w:#x}")
+                self._word(dc, w)
+                self._taken = None
+        if self._whole and self._prev and not sclk:
+            self._taken, self._whole = [self.LATE, *self._whole], None
         rise = sclk and not self._prev
         self._prev = sclk
         if not rise:
@@ -80,7 +100,7 @@ class Panel:
             self._bits = (self._bits << 1) | mosi
             self._n += 1
             if self._n == 16:
-                self._word(dc, self._bits)
+                self._whole = (self._bits, dc)
                 self._bits = self._n = 0
         elif not (cs_n & 2):
             self._tbits = (self._tbits << 1) | mosi

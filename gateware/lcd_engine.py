@@ -18,8 +18,10 @@ The drawing engine of the 3.5inch RPi Display (ILI9486 + XPT2046): it owns the p
                                 back (bits [14:3] of the 16 after c) into `touch`, a FIFO
 
 Every command and parameter goes out as a 16-bit word (0x00, v): the ILI9486 of this board takes
-them so. SPI mode 0, MSB first; CS of the chip addressed is low from the transaction's first word
-to the end of its last op. The LCD's SCLK is sys / div_lcd (a signal, >= 2; from reset at most
+them so. The shift registers in front of the ILI9486 give it a word some time after the SCLK fall
+that ends it, with the DC of that moment: DC and CS keep their levels for WORD_HOLD after that fall
+before they change (words of one DC follow each other with no gap). SPI mode 0, MSB first; CS of the
+chip addressed is low from the transaction's first word to the end of its last op. The LCD's SCLK is sys / div_lcd (a signal, >= 2; from reset at most
 16.7 MHz: 3 at 50 MHz), the touch's sys / div_touch (at most 1.6 MHz).
 
 The arbiter grants a transaction at a time: client 0 (the init ROM) first whenever it has ops,
@@ -86,6 +88,7 @@ def touch(c, last=False):
 
 W, H = 480, 320
 LCD_MAX, TOUCH_MAX = 16.7e6, 1.6e6       # SCLK: from reset, for the touch
+WORD_HOLD = 400e-9                       # DC and CS after a word's last SCLK fall, before they change
 
 # power and gamma: the Linux waveshare35a overlay's (without them a grey ramp jumps)
 PG = [0x0f, 0x1f, 0x1c, 0x0c, 0x0f, 0x08, 0x48, 0x98, 0x37, 0x0a, 0x13, 0x04, 0x11, 0x0d, 0x00]
@@ -111,11 +114,12 @@ def init_ops(ms=1000, clear=(W, H)):
 
 
 class Shifter(Module):
-    """One SPI word at a time, mode 0, MSB first, with no gap between words: `sink` takes a word
-    (left-aligned in 24 bits, `nbits` of it) while the last bit of the one before goes out. SCLK
+    """One SPI word at a time, mode 0, MSB first: `sink` takes a word (left-aligned in 24 bits,
+    `nbits` of it) while the last bit of the one before goes out, with no gap if its DC and target
+    are the same; otherwise `hold` clocks after that word, `busy` until then. SCLK
     is low for div - div // 2 clocks of a bit, high for div // 2; MISO is sampled as it rises.
     `rx` / `rx_valid`: the bits back of the word just finished, `rx_tgt` its target."""
-    def __init__(self, div_lcd, div_touch):
+    def __init__(self, div_lcd, div_touch, hold):
         self.sink = stream.Endpoint([("data", 24), ("nbits", 5), ("dc", 1), ("tgt", 1)])
         self.sclk, self.mosi, self.miso = Signal(), Signal(), Signal()
         self.dc, self.tgt = Signal(), Signal()
@@ -126,19 +130,23 @@ class Shifter(Module):
         left, cnt, div = Signal(5), Signal(8), Signal(8)
         lo = Signal(8)
         self.comb += lo.eq(div - (div >> 1))
-        last_clk = Signal()
+        shifting, held = Signal(), Signal(max=hold + 1)
+        last_clk, same = Signal(), Signal()
         rx_next = Signal(24)
         self.comb += rx_next.eq(Mux(cnt == lo, Cat(self.miso, rx[:23]), rx))
         self.comb += [
-            last_clk.eq(self.busy & (left == 1) & (cnt == div - 1)),
-            self.sink.ready.eq(~self.busy | last_clk),
-            self.sclk.eq(self.busy & (cnt >= lo)),
-            self.mosi.eq(self.busy & sh[23]),
+            self.busy.eq(shifting | (held != 0)),
+            last_clk.eq(shifting & (left == 1) & (cnt == div - 1)),
+            same.eq((self.sink.dc == self.dc) & (self.sink.tgt == self.tgt)),
+            self.sink.ready.eq(~self.busy | ((~shifting | last_clk) & same)),
+            self.sclk.eq(shifting & (cnt >= lo)),
+            self.mosi.eq(shifting & sh[23]),
         ]
         sink = self.sink
         self.sync += [
             self.rx_valid.eq(0),
-            If(self.busy,
+            If(held != 0, held.eq(held - 1)),
+            If(shifting,
                 cnt.eq(cnt + 1),
                 rx.eq(rx_next),
                 If(cnt == div - 1,
@@ -146,7 +154,8 @@ class Shifter(Module):
                     sh.eq(sh << 1),
                     left.eq(left - 1),
                     If(left == 1,
-                        self.busy.eq(0),
+                        shifting.eq(0),
+                        held.eq(hold),
                         self.rx.eq(rx_next),
                         self.rx_valid.eq(1),
                         self.rx_tgt.eq(self.tgt),
@@ -154,7 +163,8 @@ class Shifter(Module):
                 ),
             ),
             If(sink.valid & sink.ready,
-                self.busy.eq(1),
+                shifting.eq(1),
+                held.eq(0),
                 sh.eq(sink.data), left.eq(sink.nbits), cnt.eq(0),
                 rx.eq(0),
                 self.dc.eq(sink.dc), self.tgt.eq(sink.tgt),
@@ -206,6 +216,7 @@ class LCDEngine(LiteXModule):
         self.sclk, self.mosi, self.miso = Signal(), Signal(), Signal()
         self.cs_n, self.dc, self.rst = Signal(2, reset=3), Signal(), Signal(reset=1)
         self.clk_mhz = int(round(sys_clk_freq / 1e6))
+        self._word_hold = math.ceil(sys_clk_freq * WORD_HOLD)
         self._div_touch = div_touch or math.ceil(sys_clk_freq / TOUCH_MAX)
         self._clients = [self.init.source]
 
@@ -217,7 +228,7 @@ class LCDEngine(LiteXModule):
     def do_finalize(self):
         clients = self._clients
         n = len(clients)
-        self.shifter = sh = Shifter(self.div_lcd, Constant(self._div_touch, 8))
+        self.shifter = sh = Shifter(self.div_lcd, Constant(self._div_touch, 8), self._word_hold)
 
         # the arbiter: one transaction at a time
         granted, idx, rr = Signal(), Signal(max=max(n, 2)), Signal(max=max(n, 2))
