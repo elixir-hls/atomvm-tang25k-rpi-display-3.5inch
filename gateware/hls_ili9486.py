@@ -5,8 +5,8 @@ The 3.5inch RPi Display (ILI9486, 480 x 320, + XPT2046 touch) for elixir-hls / e
 Whenever the package is used, the drawing engine (lcd_engine.py) owns the display's pins and sets the
 panel up after reset; its clients:
 
-  lcd          peripheral: the CPU's port (CSRs lcd_*: an op FIFO, the touch's values, the LCD's
-               SCLK divider, init, status), driven by the :lcd NIFs (src/lcd_nif.c)
+  the CPU      its port (CSRs hls_ili9486_*: an op FIFO, the touch's values, the LCD's SCLK
+               divider, init, status), driven by `:lcd` (lib/lcd.erl, on AtomVM src/lcd_nif.c)
   lcd_ops      sink: ops (u32), as lcd_engine.py documents them; a transaction ends with `last`
   lcd_pixels   sink: RGB565 pixels (u16) into the window x, y, w, h, row by row (a row a transaction)
 
@@ -16,7 +16,7 @@ application moves them with use EHLS, blocks: [{EHLS.ILI9486, pins: [dc: "j6:0",
 (configure).
 """
 from migen import If, Mux, Signal
-from litex.build.generic_platform import IOStandard, Misc, Pins, Subsignal
+from litex.build.generic_platform import IOStandard, Pins, Subsignal
 from litex.gen import LiteXModule
 from litex.soc.interconnect import stream
 from litex.soc.interconnect.csr import CSRStatus, CSRStorage, CSRField
@@ -53,30 +53,30 @@ class _Pads:
 
 
 def add_to_soc(soc):
-    """The engine on the display's pins (soc.lcd_engine), for the CPU's port and the sinks."""
+    """The engine on the display's pins (soc.lcd_engine), the CPU's port on it (soc.hls_ili9486)."""
     soc.platform.add_extension([
         ("lcd_spi", 0,
             Subsignal("clk",  Pins(PINS["sclk"])),
             Subsignal("mosi", Pins(PINS["mosi"])),
             Subsignal("cs_n", Pins(PINS["cs_n"])),     # [0] LCD, [1] touch
-            Subsignal("miso", Pins(PINS["miso"]), Misc("PULL_MODE=UP")),
+            Subsignal("miso", Pins(PINS["miso"]), *soc.ehls_pin_pull("up")),
             IOStandard("LVCMOS33")),
         ("lcd_ctl", 0,
             Subsignal("dc",  Pins(PINS["dc"])),
             Subsignal("rst", Pins(PINS["rst"])),
             IOStandard("LVCMOS33")),
-        ("lcd_irq", 0, Pins(PINS["tp_irq"]), IOStandard("LVCMOS33"), Misc("PULL_MODE=UP")),
+        ("lcd_irq", 0, Pins(PINS["tp_irq"]), IOStandard("LVCMOS33"), *soc.ehls_pin_pull("up")),
     ])
     pads = _Pads(soc.platform.request("lcd_spi"), soc.platform.request("lcd_ctl"))
     soc.lcd_engine = e.LCDEngine(soc.sys_clk_freq, pads)
-    soc.lcd_engine.penirq = soc.platform.request("lcd_irq")
+    soc.hls_ili9486 = CPUPort(soc.lcd_engine, soc.platform.request("lcd_irq"))
 
 
 class CPUPort(LiteXModule):
-    """The CPU's client (CSRs lcd_*): `op` pushes an op into a FIFO of 512, `room` what it can still
+    """The CPU's client: `op` pushes an op into a FIFO of 512, `room` what it can still
     take; `status`: the init has run, the CPU's ops are all out, PENIRQ (1: not pressed); `touch`: the
     oldest of the touch's values and whether there is one, `touch_pop` takes it; `div`: the LCD's
-    SCLK divider (3: 16.7 MHz at 50 MHz; >= 2); `init` runs the set-up again."""
+    SCLK divider (>= 2; from reset at most 16.7 MHz); `init` runs the set-up again."""
     DEPTH = 512
 
     def __init__(self, engine, penirq):
@@ -92,7 +92,7 @@ class CPUPort(LiteXModule):
             CSRField("valid", size=1, offset=16),
         ])
         self.touch_pop = CSRStorage(1, description="Write: take the oldest touch value.")
-        self.div = CSRStorage(8, reset=3, description="The LCD's SCLK divider (>= 2).")
+        self.div = CSRStorage(8, reset=engine.div_reset, description="The LCD's SCLK divider (>= 2).")
         self.init = CSRStorage(1, description="Write: set the panel up again.")
 
         self.fifo = fifo = stream.SyncFIFO([("data", 32)], self.DEPTH, buffered=True)
@@ -114,8 +114,7 @@ class CPUPort(LiteXModule):
 
 
 def add_lcd(soc):
-    """The CPU's port (src/lcd_nif.c drives it)."""
-    soc.lcd = CPUPort(soc.lcd_engine, soc.lcd_engine.penirq)
+    """The peripheral `lcd`: the CPU's port, which is always there."""
 
 
 class LCDOps(LiteXModule):

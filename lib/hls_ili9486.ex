@@ -38,6 +38,10 @@ defmodule EHLS.ILI9486 do
   @impl true
   def gateware, do: "hls_ili9486"
 
+  # the CPU's port (gateware/hls_ili9486.py CPUPort), lib/lcd.erl's
+  @impl true
+  def registers, do: %{op: :w, room: :r, status: :r, touch: :r, touch_pop: :w, div: :w, init: :w}
+
   @impl true
   def check_stage(:lcd_pixels = block, [x, y, w, h], _table) do
     unless Enum.all?([x, y, w, h], &is_integer/1) and x >= 0 and y >= 0 and w > 0 and h > 0 and

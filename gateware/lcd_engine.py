@@ -19,13 +19,15 @@ The drawing engine of the 3.5inch RPi Display (ILI9486 + XPT2046): it owns the p
 
 Every command and parameter goes out as a 16-bit word (0x00, v): the ILI9486 of this board takes
 them so. SPI mode 0, MSB first; CS of the chip addressed is low from the transaction's first word
-to the end of its last op. The LCD's SCLK is sys / div_lcd (a signal, >= 2: 3 gives 16.7 MHz at
-50 MHz), the touch's sys / div_touch.
+to the end of its last op. The LCD's SCLK is sys / div_lcd (a signal, >= 2; from reset at most
+16.7 MHz: 3 at 50 MHz), the touch's sys / div_touch (at most 1.6 MHz).
 
 The arbiter grants a transaction at a time: client 0 (the init ROM) first whenever it has ops,
 the others in turn, and those only once the init has run (`ready`); a client must end what it
 starts (an op with `last`).
 """
+import math
+
 from migen import Signal, If, Case, Array, Cat, Constant, Memory, Mux, Module
 from litex.gen import LiteXModule
 from litex.soc.interconnect import stream
@@ -83,6 +85,7 @@ def touch(c, last=False):
 
 
 W, H = 480, 320
+LCD_MAX, TOUCH_MAX = 16.7e6, 1.6e6       # SCLK: from reset, for the touch
 
 # power and gamma: the Linux waveshare35a overlay's (without them a grey ramp jumps)
 PG = [0x0f, 0x1f, 0x1c, 0x0c, 0x0f, 0x08, 0x48, 0x98, 0x37, 0x0a, 0x13, 0x04, 0x11, 0x0d, 0x00]
@@ -188,11 +191,12 @@ class InitROM(Module):
 class LCDEngine(LiteXModule):
     """The engine: pads (sclk, mosi, miso, cs_n[2], dc, rst), the init ROM as client 0; others
     with add_client(endpoint) before the end of the build. `div_lcd`: the LCD's SCLK divider
-    (a signal the CPU's port drives, reset 3); `ready`: the init has run; `epoch` a pulse each time
+    (a signal the CPU's port drives, `div_reset` from reset); `ready`: the init has run; `epoch` a pulse each time
     it has (what a sink drew before is gone); `touch`: a FIFO of the touch's 12-bit values."""
-    def __init__(self, sys_clk_freq, pads=None, init=None, div_touch=32):
+    def __init__(self, sys_clk_freq, pads=None, init=None, div_touch=None):
         self.pads = pads
-        self.div_lcd = Signal(8, reset=3)
+        self.div_reset = max(2, math.ceil(sys_clk_freq / LCD_MAX))
+        self.div_lcd = Signal(8, reset=self.div_reset)
         self.ready = Signal()
         self.epoch = Signal()
         self.idle = Signal()
@@ -202,7 +206,7 @@ class LCDEngine(LiteXModule):
         self.sclk, self.mosi, self.miso = Signal(), Signal(), Signal()
         self.cs_n, self.dc, self.rst = Signal(2, reset=3), Signal(), Signal(reset=1)
         self.clk_mhz = int(round(sys_clk_freq / 1e6))
-        self._div_touch = div_touch
+        self._div_touch = div_touch or math.ceil(sys_clk_freq / TOUCH_MAX)
         self._clients = [self.init.source]
 
     def add_client(self, ep):

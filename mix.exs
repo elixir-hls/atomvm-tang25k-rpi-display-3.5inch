@@ -7,8 +7,11 @@ defmodule EHLSILI9486.MixProject do
       version: "0.2.0-dev",
       elixir: "~> 1.18",
       elixirc_paths: ["lib"],
+      # lcd.erl
+      erlc_paths: ["lib"],
+      erlc_options: if(Mix.env() == :test, do: [:debug_info, {:d, :TEST}], else: [:debug_info]),
       deps: deps(),
-      description: "The 3.5inch RPi Display (ILI9486 with an XPT2046 touch panel) for Elixir HLS on the Tang Primer 25K: SPI, its NIFs",
+      description: "The 3.5inch RPi Display (ILI9486 with an XPT2046 touch panel) for Elixir HLS: a drawing engine in the FPGA",
       package: [
         licenses: ["Apache-2.0"],
         links: %{"GitHub" => "https://github.com/elixir-hls/ehls_ili9486"},

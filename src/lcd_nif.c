@@ -60,9 +60,9 @@ static uint32_t room;
 static void push(uint32_t op)
 {
     while (room == 0) {
-        room = sys_read32(CSR_LCD_ROOM_ADDR);
+        room = sys_read32(CSR_HLS_ILI9486_ROOM_ADDR);
     }
-    sys_write32(op, CSR_LCD_OP_ADDR);
+    sys_write32(op, CSR_HLS_ILI9486_OP_ADDR);
     room--;
 }
 
@@ -96,7 +96,7 @@ static void lcd_fill(int x, int y, int w, int h, uint16_t color)
 
 static void wait_idle(void)
 {
-    while (!(sys_read32(CSR_LCD_STATUS_ADDR) & ST_IDLE)) {
+    while (!(sys_read32(CSR_HLS_ILI9486_STATUS_ADDR) & ST_IDLE)) {
         k_yield();
     }
 }
@@ -107,8 +107,8 @@ static term nif_lcd_init(Context *ctx, int argc, term argv[])
     UNUSED(argc);
     UNUSED(argv);
     wait_idle();
-    sys_write32(1, CSR_LCD_INIT_ADDR);
-    while (!(sys_read32(CSR_LCD_STATUS_ADDR) & ST_READY)) {
+    sys_write32(1, CSR_HLS_ILI9486_INIT_ADDR);
+    while (!(sys_read32(CSR_HLS_ILI9486_STATUS_ADDR) & ST_READY)) {
         k_msleep(1);
     }
     return OK_ATOM;
@@ -180,8 +180,8 @@ static int touch_read(int *z1, int *rx, int *ry)
 
     /* the ops before it out (their time is not the touch's), values left by a reading that timed out dropped */
     wait_idle();
-    while (sys_read32(CSR_LCD_TOUCH_ADDR) & TOUCH_VALID) {
-        sys_write32(1, CSR_LCD_TOUCH_POP_ADDR);
+    while (sys_read32(CSR_HLS_ILI9486_TOUCH_ADDR) & TOUCH_VALID) {
+        sys_write32(1, CSR_HLS_ILI9486_TOUCH_POP_ADDR);
     }
     push(OP(OP_TOUCH, 0xb1));
     for (int i = 0; i < 5; i++) {
@@ -193,13 +193,13 @@ static int touch_read(int *z1, int *rx, int *ry)
         uint32_t t;
         int64_t start = k_uptime_get();
 
-        while (!((t = sys_read32(CSR_LCD_TOUCH_ADDR)) & TOUCH_VALID)) {
+        while (!((t = sys_read32(CSR_HLS_ILI9486_TOUCH_ADDR)) & TOUCH_VALID)) {
             if (k_uptime_get() - start > 100) {
                 return -1;
             }
             k_yield();
         }
-        sys_write32(1, CSR_LCD_TOUCH_POP_ADDR);
+        sys_write32(1, CSR_HLS_ILI9486_TOUCH_POP_ADDR);
         v[i] = (int) (t & 0xfff);
     }
     *z1 = v[0];
@@ -229,7 +229,7 @@ static term nif_lcd_touch(Context *ctx, int argc, term argv[])
     UNUSED(argv);
     int rx[5], ry[5], z1;
 
-    if (sys_read32(CSR_LCD_STATUS_ADDR) & ST_PENIRQ) {
+    if (sys_read32(CSR_HLS_ILI9486_STATUS_ADDR) & ST_PENIRQ) {
         return FALSE_ATOM; /* PENIRQ high: not pressed */
     }
     if (touch_read(&z1, rx, ry) < 0 || z1 < 80) {
@@ -289,7 +289,7 @@ static term nif_lcd_clock(Context *ctx, int argc, term argv[])
         RAISE_ERROR(BADARG_ATOM);
     }
     wait_idle();
-    sys_write32((uint32_t) d, CSR_LCD_DIV_ADDR);
+    sys_write32((uint32_t) d, CSR_HLS_ILI9486_DIV_ADDR);
     return OK_ATOM;
 }
 
