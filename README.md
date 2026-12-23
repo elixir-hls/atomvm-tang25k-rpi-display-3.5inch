@@ -1,17 +1,17 @@
-# atomvm-tang25k-rpi-display-3.5inch
+# ehls_ili9486
 
 The 3.5inch RPi Display (ILI9486, 480 x 320, RGB565, with an XPT2046 touch panel) for
-[atomvm-tang25k-hls](https://github.com/elixir-hls/atomvm-tang25k-hls) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls)): a drawing
+[ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls)): a drawing
 engine in the FPGA, the CPU's NIFs on it, and sinks a `definstance` draws with.
 
 In the application's mix.exs, beside its target:
 
 ```elixir
-{:atomvm_tang25k_rpi_display_35inch, "~> 0.1"}
+{:ehls_ili9486, "~> 0.1"}
 ```
 
 ```elixir
-use EHLS, blocks: [EHLS.RPiDisplay35], peripherals: [:lcd]
+use EHLS, blocks: [EHLS.ILI9486], peripherals: [:lcd]
 
 :lcd.fill(x, y, w, h, rgb565)
 :lcd.text(x, y, "82.5", fg, bg, scale)   # 16 x 32 Terminus font; returns the x after it
@@ -37,7 +37,7 @@ The CPU's calls put ops into the engine's FIFO (512) and return: `fill` is 4 ops
 ## Sinks
 
 ```elixir
-use EHLS, blocks: [EHLS.RPiDisplay35]
+use EHLS, blocks: [EHLS.ILI9486]
 
 definstance picture do
   ... |> lcd_pixels(0, 0, 480, 320)
@@ -68,7 +68,7 @@ Default: PMOD J6 of the Sipeed Tang Primer 25K Dock:
 | `rst` | j6:4 | J6-12 (G5) |
 | `tp_irq` | j6:5 | J6-10 (G8) |
 
-Other pins: `use EHLS, blocks: [{EHLS.RPiDisplay35, pins: [dc: "j6:0", ...]}]`. The display's 5 V
+Other pins: `use EHLS, blocks: [{EHLS.ILI9486, pins: [dc: "j6:0", ...]}]`. The display's 5 V
 (backlight) comes from outside.
 
 ## Example

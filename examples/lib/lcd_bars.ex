@@ -4,8 +4,8 @@ defmodule LcdBars do
   cyan, green, magenta, red, blue, black) on top, ramps of grey, red, green and blue in 32
   steps below (dark on the left), to check the panel's gamma.
   Runs on any SoC with the `:lcd` peripheral (an application with
-  `use EHLS, blocks: [EHLS.RPiDisplay35], peripherals: [:lcd]`); built here with
-  `../../atomvm-tang25k-hls/scripts/build_ex.sh lcd_bars LcdBars`.
+  `use EHLS, blocks: [EHLS.ILI9486], peripherals: [:lcd]`); built here with
+  `../../ehls_tang25k_riscv/scripts/build_ex.sh lcd_bars LcdBars`.
   """
   import Bitwise
 

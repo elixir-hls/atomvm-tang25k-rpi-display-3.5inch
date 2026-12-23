@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Migen simulation of the engine's clients (hls_rpi_display_35.py) drawing at once, in disjoint
+"""Migen simulation of the engine's clients (hls_ili9486.py) drawing at once, in disjoint
 parts of the screen, with the panel's model:
 
 - the CPU's port: ops written to its CSR (a rectangle, a glyph of BITS), `idle` once they are out;
@@ -15,7 +15,7 @@ from migen import run_simulation, passive, Signal
 from litex.gen import LiteXModule
 
 from panel import Panel, draw, e
-import hls_rpi_display_35 as d
+import hls_ili9486 as d
 
 errors = []
 

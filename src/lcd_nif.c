@@ -2,7 +2,7 @@
 #if __has_include("lcd_csr.h")
 /*
  * NIFs for the 3.5inch RPi Display (ILI9486, 480 x 320, RGB565) and its XPT2046 touch panel, on the
- * CPU's port of the drawing engine (gateware/hls_rpi_display_35.py CPUPort, gateware/lcd_engine.py):
+ * CPU's port of the drawing engine (gateware/hls_ili9486.py CPUPort, gateware/lcd_engine.py):
  * a call puts ops into the engine's FIFO (512) and returns; it waits only while the FIFO is full.
  *
  *   lcd:init() -> ok

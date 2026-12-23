@@ -1,6 +1,6 @@
 """
-The 3.5inch RPi Display (ILI9486, 480 x 320, + XPT2046 touch) for elixir-hls / atomvm-tang25k-hls
-(EHLS.RPiDisplay35 on the Elixir side, EHLS.Blocks).
+The 3.5inch RPi Display (ILI9486, 480 x 320, + XPT2046 touch) for elixir-hls / ehls_tang25k_riscv
+(EHLS.ILI9486 on the Elixir side, EHLS.Blocks).
 
 Whenever the package is used, the drawing engine (lcd_engine.py) owns the display's pins and sets the
 panel up after reset; its clients:
@@ -12,7 +12,7 @@ panel up after reset; its clients:
 
 Default pins: PMOD J6 of the Sipeed Tang Primer 25K Dock, as in usb-rtl-sdr-tang25k
 (LiteX j6 index -> Dock pin: 0..3 = pins 11, 9, 7, 5; 4..7 = pins 12, 10, 8, 6); an
-application moves them with use EHLS, blocks: [{EHLS.RPiDisplay35, pins: [dc: "j6:0", ...]}]
+application moves them with use EHLS, blocks: [{EHLS.ILI9486, pins: [dc: "j6:0", ...]}]
 (configure).
 """
 from migen import If, Mux, Signal
@@ -39,10 +39,10 @@ def configure(options):
     """options: {"pins": {signal: pins}} over PINS."""
     for k, v in options.items():
         if k != "pins":
-            raise SystemExit(f"hls_rpi_display_35: unknown option {k}")
+            raise SystemExit(f"hls_ili9486: unknown option {k}")
         for sig, pins in v.items():
             if sig not in PINS:
-                raise SystemExit(f"hls_rpi_display_35: unknown pin {sig} (one of {', '.join(PINS)})")
+                raise SystemExit(f"hls_ili9486: unknown pin {sig} (one of {', '.join(PINS)})")
             PINS[sig] = pins
 
 

@@ -1,15 +1,15 @@
-defmodule EHLS.RPiDisplay35 do
+defmodule EHLS.ILI9486 do
   @moduledoc """
   The 3.5inch RPi Display (ILI9486, 480 x 320, RGB565) and its XPT2046 touch panel for
-  elixir-hls / atomvm-tang25k-hls (`EHLS.Blocks`; FPGA side: gateware/hls_rpi_display_35.py and
+  elixir-hls / ehls_tang25k_riscv (`EHLS.Blocks`; FPGA side: gateware/hls_ili9486.py and
   gateware/lcd_engine.py, NIFs `:lcd`).
 
   A drawing engine in the FPGA owns the display: it sets the panel up after reset and runs ops from
   its clients, a transaction at a time. The clients are the CPU (the peripheral `:lcd`, its NIFs) and
   sinks of a `definstance`, so that a pipeline draws with no CPU on the way:
 
-      use EHLS, blocks: [EHLS.RPiDisplay35], peripherals: [:lcd]
-      use EHLS, blocks: [{EHLS.RPiDisplay35, pins: [dc: "j6:0"]}], peripherals: [:lcd]
+      use EHLS, blocks: [EHLS.ILI9486], peripherals: [:lcd]
+      use EHLS, blocks: [{EHLS.ILI9486, pins: [dc: "j6:0"]}], peripherals: [:lcd]
 
   The CPU: `:lcd.init/0`, `:lcd.fill/5`, `:lcd.text/6`, `:lcd.touch/0`, `:lcd.wait/0`, `:lcd.ops/1`,
   `:lcd.clock/1` (lib/lcd.erl); `fill` and `text` return once their ops are in the engine's FIFO.
@@ -36,7 +36,7 @@ defmodule EHLS.RPiDisplay35 do
   def peripherals, do: [:lcd]
 
   @impl true
-  def gateware, do: "hls_rpi_display_35"
+  def gateware, do: "hls_ili9486"
 
   @impl true
   def check_stage(:lcd_pixels = block, [x, y, w, h], _table) do

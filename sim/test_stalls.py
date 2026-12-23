@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Migen simulation of the sinks when their instance waits or stops (hls_rpi_display_35.py with the engine and the
+"""Migen simulation of the sinks when their instance waits or stops (hls_ili9486.py with the engine and the
 panel's model), each scenario from reset:
 
 - px_idle: lcd_pixels enabled, no pixel yet: the CPU's rectangle still goes out (a row starts with its first pixel);
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from migen import run_simulation, Signal, passive  # noqa: E402
 from litex.gen import LiteXModule  # noqa: E402
 from panel import Panel, e  # noqa: E402
-import hls_rpi_display_35 as d  # noqa: E402
+import hls_ili9486 as d  # noqa: E402
 
 errors = []
 
