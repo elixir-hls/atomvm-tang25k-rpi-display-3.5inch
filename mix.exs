@@ -4,7 +4,7 @@ defmodule EHLSILI9486.MixProject do
   def project do
     [
       app: :ehls_ili9486,
-      version: "0.2.0-dev",
+      version: "0.2.0",
       elixir: "~> 1.18",
       elixirc_paths: ["lib"],
       # lcd.erl
@@ -15,7 +15,7 @@ defmodule EHLSILI9486.MixProject do
       package: [
         licenses: ["Apache-2.0"],
         links: %{"GitHub" => "https://github.com/elixir-hls/ehls_ili9486"},
-        files: ~w(csr_headers.json gateware lib src mix.exs README.md LICENSE),
+        files: ~w(csr_headers.json gateware lib src mix.exs README.md CHANGELOG.md LICENSE),
         exclude_patterns: [~r/__pycache__/, ~r/\.pyc$/]
       ]
     ]

@@ -7,7 +7,7 @@ engine in the FPGA, the CPU's NIFs on it, and sinks a `definstance` draws with.
 In the application's mix.exs, beside its target:
 
 ```elixir
-{:ehls_ili9486, "~> 0.1"}
+{:ehls_ili9486, "~> 0.2"}
 ```
 
 ```elixir
@@ -28,8 +28,8 @@ from a ROM (reset, landscape, 16-bit pixels, power and gamma registers as the Li
 overlay, black), then runs ops from its clients, a transaction at a time: the CPU and the sinks
 below. An op is a 32-bit word: a command, a parameter or pixel, a window (`COLS`, `ROWS`), colours,
 `FILL` (n pixels of one colour), `BITS` (up to 16 pixels of two colours: a row of a glyph), a wait,
-the reset pin, a touch transfer; bit 27 ends the transaction. The LCD's SCLK is sys / 3 (16.7 MHz
-at 50 MHz), with no gap between words; the touch's sys / 32.
+the reset pin, a touch transfer; bit 27 ends the transaction. The LCD's SCLK is at most 16.7 MHz
+(sys / 3 at 50 MHz), the touch's at most 1.6 MHz.
 
 The CPU's calls put ops into the engine's FIFO (512) and return: `fill` is 4 ops, a character of
 `text` 36 at scale 1; the CPU waits only while the FIFO is full. `:lcd.ops/1` sends any ops.
