@@ -16,7 +16,7 @@ defmodule EHLS.ILI9486 do
 
   The sinks:
 
-    * `lcd_ops()`: ops (`u32`, gateware/lcd_engine.py), for what a `defhls` function draws itself;
+    * `lcd_ops()`: ops (`u32`, gateware/lcd_engine.py), for what a function of the application draws itself;
       a transaction ends with an op with bit 27 set.
     * `lcd_pixels(x, y, w, h)`: RGB565 pixels (`u16`) into the window, row by row (a row a
       transaction), the first row again after the last.

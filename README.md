@@ -49,7 +49,7 @@ end
 | `lcd_ops()` | `u32` | ops, as the CPU sends them |
 | `lcd_pixels(x, y, w, h)` | `u16` | RGB565 pixels into the window, row by row (a row a transaction) |
 
-What is drawn and how (a graph, a widget) belongs to the application: its `defhls` functions
+What is drawn and how (a graph, a widget) belongs to the application: its functions
 give ops to `lcd_ops()` or pixels to `lcd_pixels`.
 
 A stopped `definstance` ends the transaction its sink is in, so the display is not held.
