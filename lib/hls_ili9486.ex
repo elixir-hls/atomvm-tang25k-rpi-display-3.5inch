@@ -21,10 +21,7 @@ defmodule EHLS.ILI9486 do
     * `lcd_pixels(x, y, w, h)`: RGB565 pixels (`u16`) into the window, row by row (a row a
       transaction), the first row again after the last.
   """
-  @behaviour EHLS.Blocks
-
-  @impl true
-  def soc, do: :litex
+  use EHLS.Blocks
 
   @impl true
   def blocks, do: %{lcd_ops: {:sink, 0}, lcd_pixels: {:sink, 4}}
