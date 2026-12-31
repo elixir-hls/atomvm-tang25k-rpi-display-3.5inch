@@ -10,6 +10,10 @@ In the application's mix.exs, beside its target:
 {:atomvm_tang25k_rpi_display_35inch, "~> 0.1"}
 ```
 
+## Migration to ehls_blocks
+
+This package is now included in [ehls_blocks](https://github.com/elixir-hls/ehls_blocks), which also provides I2S audio. For Elixir HLS 0.4, replace the dependency above with `{:ehls_blocks, "~> 0.2.0"}`. Change `EHLS.RPiDisplay35` to `EHLS.ILI9486` in `use EHLS`. The `:lcd` peripheral API stays the same.
+
 ```elixir
 use EHLS, blocks: [EHLS.RPiDisplay35], peripherals: [:lcd]
 
